@@ -1,0 +1,1115 @@
+import EditMaterialForm from "./EditMaterialForm";
+import { useEffect, useState } from "react";
+import "./index.css";
+import AdminDisciplines from "./AdminDisciplines";
+import AdminUsers from "./AdminUsers";
+
+const API = "http://localhost:5013";
+
+const roleNames = {
+  STUDENT: "Студент",
+  TEACHER: "Викладач",
+  ADMIN: "Адміністратор",
+};
+
+async function getCsrfToken() {
+  const response = await fetch(`${API}/api/auth/csrf`, {
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    throw new Error("Не вдалося отримати захисний токен.");
+  }
+
+  const data = await response.json();
+  return data.requestToken;
+}
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [disciplines, setDisciplines] = useState([]);
+  const [disciplineError, setDisciplineError] = useState("");
+
+  const [materials, setMaterials] = useState([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [disciplineId, setDisciplineId] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+
+  const [loading, setLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [createTitle, setCreateTitle] = useState("");
+  const [createDescription, setCreateDescription] = useState("");
+  const [createKeywords, setCreateKeywords] = useState("");
+  const [createDisciplineId, setCreateDisciplineId] = useState("");
+  const [createCategoryId, setCreateCategoryId] = useState("1");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [createMessage, setCreateMessage] = useState("");
+  const [catalogRevision, setCatalogRevision] = useState(0);
+  const [openMaterialId, setOpenMaterialId] = useState(null);
+  const [versions, setVersions] = useState([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionError, setVersionError] = useState("");
+  const [versionMessage, setVersionMessage] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [versionRevision, setVersionRevision] = useState(0);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [showManage, setShowManage] = useState(false);
+  const [statusBusyId, setStatusBusyId] = useState(null);
+  const [showAdminUsers, setShowAdminUsers] = useState(false);
+  const [editingMaterialId, setEditingMaterialId] = useState(null);
+  const [showAdminDisciplines, setShowAdminDisciplines] =
+  useState(false);
+  const [disciplinesRevision, setDisciplinesRevision] =
+  useState(0);
+  // Перевірка збереженого сеансу.
+  useEffect(() => {
+    let active = true;
+
+    fetch(`${API}/api/auth/me`, {
+      credentials: "include",
+    })
+      .then(async (response) => {
+        if (response.status === 401) return null;
+        if (!response.ok) throw new Error("Не вдалося перевірити сеанс.");
+        return response.json();
+      })
+      .then((data) => {
+        if (active) setUser(data);
+      })
+      .catch((error) => {
+        if (active) setAuthError(error.message);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Отримання дисциплін.
+  useEffect(() => {
+    if (!user) return;
+
+    const controller = new AbortController();
+    setDisciplineError("");
+
+    fetch(`${API}/api/disciplines`, {
+      credentials: "include",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error("Не вдалося завантажити дисципліни.");
+        }
+        return response.json();
+      })
+      .then(setDisciplines)
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setDisciplineError(error.message);
+        }
+      });
+
+    return () => controller.abort();
+  }, [user, disciplinesRevision]);
+
+
+  // Завантаження історії версій вибраного матеріалу.
+  useEffect(() => {
+    if (!user || !openMaterialId) return;
+
+    const controller = new AbortController();
+
+    setVersionsLoading(true);
+    setVersionError("");
+    setVersions([]);
+
+    fetch(`${API}/api/materials/${openMaterialId}/versions`, {
+      credentials: "include",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error("Не вдалося отримати історію версій.");
+        }
+
+        return response.json();
+      })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setVersions(data);
+        }
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setVersionError(error.message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setVersionsLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [user, openMaterialId, versionRevision]);
+
+
+  // Отримання матеріалів з урахуванням фільтрів.
+  useEffect(() => {
+    if (!user) return;
+
+    const controller = new AbortController();
+    const params = new URLSearchParams();
+
+    if (showManage) {
+      params.set("manage", "true");
+    }
+
+    if (search) params.set("q", search);
+    if (disciplineId) params.set("disciplineId", disciplineId);
+    params.set("page", String(page));
+
+    setLoading(true);
+    setCatalogError("");
+
+    fetch(`${API}/api/materials?${params.toString()}`, {
+      credentials: "include",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error("Не вдалося завантажити каталог.");
+        }
+        return response.json();
+      })
+      .then((data) => {
+        setMaterials(data.items);
+        setTotal(data.total);
+        setPageSize(data.pageSize);
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setCatalogError(error.message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [user, search, disciplineId, page, catalogRevision, showManage]);
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    setBusy(true);
+    setAuthError("");
+
+    try {
+      const token = await getCsrfToken();
+
+      const response = await fetch(`${API}/api/auth/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-TOKEN": token,
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Помилка входу.");
+      }
+
+      setUser(data);
+      setPassword("");
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setBusy(true);
+    setAuthError("");
+
+    try {
+      const token = await getCsrfToken();
+
+      const response = await fetch(`${API}/api/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-CSRF-TOKEN": token },
+      });
+
+      if (!response.ok) {
+        throw new Error("Не вдалося завершити сеанс.");
+      }
+
+      setUser(null);
+      setMaterials([]);
+      setDisciplines([]);
+      setEmail("");
+      setPassword("");
+      setSearch("");
+      setSearchInput("");
+      setDisciplineId("");
+      setPage(1);
+      setTotal(0);
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  function toggleVersions(materialId) {
+    setOpenMaterialId((current) =>
+      current === materialId ? null : materialId
+    );
+
+    setSelectedFile(null);
+    setVersionError("");
+    setVersionMessage("");
+  }
+
+  async function handleUploadVersion(event, materialId) {
+    event.preventDefault();
+
+    if (!selectedFile) {
+      setVersionError("Спочатку оберіть файл.");
+      return;
+    }
+
+    if (selectedFile.size === 0 ||
+        selectedFile.size > 10 * 1024 * 1024) {
+      setVersionError(
+        "Файл має бути непорожнім і не більшим за 10 МіБ."
+      );
+      return;
+    }
+
+    setUploading(true);
+    setVersionError("");
+    setVersionMessage("");
+
+    try {
+      const token = await getCsrfToken();
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const response = await fetch(
+        `${API}/api/materials/${materialId}/versions`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "X-CSRF-TOKEN": token,
+          },
+          body: formData,
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Не вдалося завантажити файл."
+        );
+      }
+
+      setVersionMessage(
+        `Файл успішно додано як версію №${data.versionNumber}.`
+      );
+
+      setSelectedFile(null);
+      setFileInputKey((value) => value + 1);
+      setVersionRevision((value) => value + 1);
+
+      // Оновлюємо кількість версій на картці.
+      setMaterials((items) =>
+        items.map((item) =>
+          item.id === materialId
+            ? {
+                ...item,
+                versionCount: item.versionCount + 1,
+              }
+            : item
+        )
+      );
+    } catch (error) {
+      setVersionError(error.message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+
+
+  async function handleCreateMaterial(event) {
+    event.preventDefault();
+
+    setCreating(true);
+    setCreateError("");
+    setCreateMessage("");
+
+    try {
+      const token = await getCsrfToken();
+
+      const response = await fetch(`${API}/api/materials`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-TOKEN": token,
+        },
+        body: JSON.stringify({
+          title: createTitle.trim(),
+          description: createDescription.trim(),
+          keywords: createKeywords.trim(),
+          disciplineId: createDisciplineId,
+          accessCategoryId: Number(createCategoryId),
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const validationMessage = data.errors
+          ? Object.values(data.errors).flat().join(" ")
+          : "";
+
+        throw new Error(
+          data.message ||
+          validationMessage ||
+          "Не вдалося створити матеріал."
+        );
+      }
+
+      setCreateMessage(
+        `Чернетку «${data.title}» створено. ` +
+        "Додайте файл, а потім опублікуйте матеріал."
+      );
+
+      setCreateTitle("");
+      setCreateDescription("");
+      setCreateKeywords("");
+      setCreateDisciplineId("");
+      setCreateCategoryId("1");
+      setShowCreate(false);
+      setShowManage(true);
+      setOpenMaterialId(data.id);
+
+      setSearch("");
+      setSearchInput("");
+      setDisciplineId("");
+      setPage(1);
+      setCatalogRevision((value) => value + 1);
+    } catch (error) {
+      setCreateError(error.message);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+
+
+async function handleChangeStatus(materialId, newStatus) {
+  setStatusBusyId(materialId);
+  setCatalogError("");
+
+  try {
+    const token = await getCsrfToken();
+
+    const response = await fetch(
+      `${API}/api/materials/${materialId}/status`,
+      {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-TOKEN": token,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      }
+    );
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Не вдалося змінити стан матеріалу."
+      );
+    }
+
+    setCatalogRevision((value) => value + 1);
+  } catch (error) {
+    setCatalogError(error.message);
+  } finally {
+    setStatusBusyId(null);
+  }
+}
+
+
+
+async function handleUpdateMaterial(materialId, payload) {
+  const token = await getCsrfToken();
+
+  const response = await fetch(
+    `${API}/api/materials/${materialId}`,
+    {
+      method: "PATCH",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-TOKEN": token,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const validationMessage = data.errors
+      ? Object.values(data.errors).flat().join(" ")
+      : "";
+
+    throw new Error(
+      data.message ||
+      validationMessage ||
+      "Не вдалося зберегти зміни."
+    );
+  }
+
+  setEditingMaterialId(null);
+  setCatalogRevision((value) => value + 1);
+
+  return data;
+}
+
+  function handleSearch(event) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+
+  if (checking) {
+    return (
+      <main className="auth-shell">
+        <p>Перевірка сеансу...</p>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main className="auth-shell">
+        <section className="login-card">
+          <div className="brand">EduCatalog</div>
+          <p className="muted">
+            Електронний каталог навчальних матеріалів
+          </p>
+
+          <h1>Вхід до системи</h1>
+
+          <form onSubmit={handleLogin} className="login-form">
+            <label htmlFor="email">Електронна пошта</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              placeholder="student@educatalog.test"
+            />
+
+            <label htmlFor="password">Пароль</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+
+            <button type="submit" disabled={busy}>
+              {busy ? "Вхід..." : "Увійти"}
+            </button>
+          </form>
+
+          {authError && (
+            <p className="error" role="alert">{authError}</p>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const roleLabel = user.roles
+    .map((role) => roleNames[role] || role)
+    .join(", ");
+
+  const totalPages = Math.ceil(total / pageSize);
+
+  return (
+    <div className="app-shell">
+      <header className="site-header">
+        <div className="header-inner">
+          <div className="brand">EduCatalog</div>
+
+          <div className="account">
+            <div className="account-info">
+              <strong>{user.displayName}</strong>
+              <span>{roleLabel}</span>
+            </div>
+            <button
+              className="logout-button"
+              onClick={handleLogout}
+              disabled={busy}
+            >
+              Вийти
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="main-content">
+        <section className="intro">
+          <p className="eyebrow">Навчальна платформа</p>
+          <h1>Каталог навчальних матеріалів</h1>
+          <p className="muted">
+            Знаходьте конспекти, методичні матеріали та інші
+            навчальні ресурси.
+          </p>
+        </section>
+
+        {(user.roles.includes("TEACHER") ||
+          user.roles.includes("ADMIN")) && (
+          <section className="create-section">
+            <button
+              type="button"
+              className="create-toggle"
+              onClick={() => {
+                setShowCreate((value) => !value);
+                setCreateError("");
+              }}
+              aria-expanded={showCreate}
+            >
+              {showCreate
+                ? "Скасувати створення"
+                : "+ Додати навчальний матеріал"}
+            </button>
+
+            {createMessage && (
+              <p className="success" role="status">
+                {createMessage}
+              </p>
+            )}
+
+            {showCreate && (
+              <form
+                className="create-form"
+                onSubmit={handleCreateMaterial}
+              >
+                <h2>Новий навчальний матеріал</h2>
+
+                <label htmlFor="create-title">Назва</label>
+                <input
+                  id="create-title"
+                  type="text"
+                  minLength={3}
+                  maxLength={200}
+                  required
+                  value={createTitle}
+                  onChange={(e) => setCreateTitle(e.target.value)}
+                  placeholder="Наприклад: Вступ до JavaScript"
+                />
+
+                <label htmlFor="create-description">Опис</label>
+                <textarea
+                  id="create-description"
+                  required
+                  maxLength={2000}
+                  rows={4}
+                  value={createDescription}
+                  onChange={(e) => setCreateDescription(e.target.value)}
+                  placeholder="Короткий опис навчального матеріалу"
+                />
+
+                <label htmlFor="create-keywords">Ключові слова</label>
+                <input
+                  id="create-keywords"
+                  type="text"
+                  maxLength={300}
+                  value={createKeywords}
+                  onChange={(e) => setCreateKeywords(e.target.value)}
+                  placeholder="JavaScript, програмування, основи"
+                />
+
+                <label htmlFor="create-discipline">Дисципліна</label>
+                <select
+                  id="create-discipline"
+                  required
+                  value={createDisciplineId}
+                  onChange={(e) => setCreateDisciplineId(e.target.value)}
+                >
+                  <option value="">Оберіть дисципліну</option>
+                  {disciplines.map((discipline) => (
+                    <option key={discipline.id} value={discipline.id}>
+                      {discipline.name}
+                    </option>
+                  ))}
+                </select>
+
+                <label htmlFor="create-category">Категорія доступу</label>
+                <select
+                  id="create-category"
+                  value={createCategoryId}
+                  onChange={(e) => setCreateCategoryId(e.target.value)}
+                >
+                  <option value="1">
+                    Усі авторизовані користувачі
+                  </option>
+                  <option value="2">
+                    Лише викладачі та адміністратори
+                  </option>
+                </select>
+
+                <button type="submit" disabled={creating}>
+                  {creating ? "Створення..." : "Створити матеріал"}
+                </button>
+
+                {createError && (
+                  <p className="error" role="alert">{createError}</p>
+                )}
+              </form>
+            )}
+          </section>
+        )}
+
+        {(user.roles.includes("TEACHER") ||
+          user.roles.includes("ADMIN")) && (
+          <div className="mode-switch">
+            <button
+              type="button"
+              className={!showManage ? "active" : ""}
+              aria-pressed={!showManage}
+              onClick={() => {
+                setShowManage(false);
+                setPage(1);
+                setOpenMaterialId(null);
+              }}
+            >
+              Загальний каталог
+            </button>
+
+            <button
+              type="button"
+              className={showManage ? "active" : ""}
+              aria-pressed={showManage}
+              onClick={() => {
+                setShowManage(true);
+                setPage(1);
+                setOpenMaterialId(null);
+              }}
+            >
+              {user.roles.includes("ADMIN")
+                ? "Керування всіма матеріалами"
+                : "Мої матеріали"}
+            </button>
+          </div>
+        )}
+
+        {user.roles.includes("ADMIN") && (
+          <section className="admin-section">
+            <button
+              type="button"
+              className="admin-toggle"
+              aria-expanded={showAdminDisciplines}
+              onClick={() =>
+                setShowAdminDisciplines((value) => !value)
+              }
+            >
+              {showAdminDisciplines
+                ? "Закрити керування дисциплінами"
+                : "Керування дисциплінами"}
+            </button>
+
+            {showAdminDisciplines && (
+              <AdminDisciplines
+                getCsrfToken={getCsrfToken}
+                onChanged={() =>
+                  setDisciplinesRevision((value) => value + 1)
+                }
+              />
+            )}
+          </section>
+        )}
+
+        {user.roles.includes("ADMIN") && (
+          <section className="admin-section">
+            <button
+              type="button"
+              className="admin-toggle"
+              aria-expanded={showAdminUsers}
+              onClick={() =>
+                setShowAdminUsers((value) => !value)
+              }
+            >
+              {showAdminUsers
+                ? "Закрити керування користувачами"
+                : "Керування користувачами"}
+            </button>
+
+            {showAdminUsers && (
+              <AdminUsers
+                getCsrfToken={getCsrfToken}
+                currentUserId={user.id}
+              />
+            )}
+          </section>
+        )}
+
+        <section className="filters" aria-label="Пошук і фільтри">
+          <form className="search-form" onSubmit={handleSearch}>
+            <label htmlFor="search">Пошук матеріалів</label>
+
+            <div className="search-row">
+              <input
+                id="search"
+                type="search"
+                placeholder="Назва або ключове слово"
+                maxLength={100}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+              <button type="submit">Знайти</button>
+            </div>
+          </form>
+
+          <div className="discipline-filter">
+            <label htmlFor="discipline">Дисципліна</label>
+            <select
+              id="discipline"
+              value={disciplineId}
+              onChange={(e) => {
+                setDisciplineId(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Усі дисципліни</option>
+
+              {disciplines.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {disciplineError && (
+            <p className="error" role="alert">
+              {disciplineError}
+            </p>
+          )}
+        </section>
+
+        <section aria-label="Результати пошуку">
+          <div className="results-heading">
+            <h2>Навчальні матеріали</h2>
+            <span className="result-count">
+              Знайдено: {total}
+            </span>
+          </div>
+
+          {authError && (
+            <p className="error" role="alert">{authError}</p>
+          )}
+
+          {catalogError && (
+            <p className="error" role="alert">{catalogError}</p>
+          )}
+
+          {loading ? (
+            <p className="status-message" role="status">
+              Завантаження матеріалів...
+            </p>
+          ) : catalogError ? null : materials.length === 0 ? (
+            <div className="empty-state">
+              <h3>Матеріалів не знайдено</h3>
+              <p>Спробуйте змінити пошук або дисципліну.</p>
+            </div>
+          ) : (
+            <div className="material-grid">
+              {materials.map((material) => (
+                <article className="material-card" key={material.id}>
+                  {showManage && (
+                    <div className="management-panel">
+                      <p>
+                        <strong>Стан:</strong>{" "}
+                        {material.status === "DRAFT"
+                          ? "Чернетка"
+                          : material.status === "PUBLISHED"
+                          ? "Опубліковано"
+                          : "Архів"}
+                      </p>
+
+                      <div className="status-actions">
+                        {material.status !== "PUBLISHED" && (
+                          <button
+                            type="button"
+                            disabled={statusBusyId === material.id}
+                            onClick={() =>
+                              handleChangeStatus(material.id, "PUBLISHED")
+                            }
+                          >
+                            Опублікувати
+                          </button>
+                        )}
+
+                        {material.status === "PUBLISHED" && (
+                          <button
+                            type="button"
+                            disabled={statusBusyId === material.id}
+                            onClick={() =>
+                              handleChangeStatus(material.id, "DRAFT")
+                            }
+                          >
+                            Зняти з публікації
+                          </button>
+                        )}
+
+                        {material.status === "DRAFT" && (
+                          <button
+                            type="button"
+                            disabled={statusBusyId === material.id}
+                            onClick={() =>
+                              handleChangeStatus(material.id, "ARCHIVED")
+                            }
+                          >
+                            Архівувати
+                          </button>
+                        )}
+
+                        {material.status === "ARCHIVED" && (
+                          <button
+                            type="button"
+                            disabled={statusBusyId === material.id}
+                            onClick={() =>
+                              handleChangeStatus(material.id, "DRAFT")
+                            }
+                          >
+                            Відновити чернетку
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="card-top">
+                    <span className="discipline-badge">
+                      {material.disciplineName}
+                    </span>
+                    {material.accessCategory === "STAFF" && (
+                      <span className="staff-badge">
+                        Для викладачів
+                      </span>
+                    )}
+                  </div>
+
+                  <h3>{material.title}</h3>
+                  <p className="description">
+                    {material.description}
+                  </p>
+
+                  {material.keywords && (
+                    <p className="keywords">
+                      {material.keywords}
+                    </p>
+                  )}
+
+                  {showManage &&
+                    (user.roles.includes("ADMIN") ||
+                      (user.roles.includes("TEACHER") &&
+                        material.authorId === user.id)) && (
+                      <div className="edit-material-section">
+                        <button
+                          type="button"
+                          className="edit-toggle"
+                          aria-expanded={editingMaterialId === material.id}
+                          onClick={() =>
+                            setEditingMaterialId((current) =>
+                              current === material.id ? null : material.id
+                            )
+                          }
+                        >
+                          {editingMaterialId === material.id
+                            ? "Закрити редагування"
+                            : "Редагувати матеріал"}
+                        </button>
+
+                        {editingMaterialId === material.id && (
+                          <EditMaterialForm
+                            material={material}
+                            disciplines={disciplines}
+                            onSave={(payload) =>
+                              handleUpdateMaterial(material.id, payload)
+                            }
+                            onCancel={() => setEditingMaterialId(null)}
+                          />
+                        )}
+                      </div>
+                    )}
+
+                  <div className="card-footer">
+                    <span>Автор: {material.authorName}</span>
+                    <span>
+                      {material.versionCount === 0
+                        ? "Файл ще не додано"
+                        : `Версій: ${material.versionCount}`}
+                    </span>
+                  </div>
+
+                  <div className="material-actions">
+                    <button
+                      type="button"
+                      onClick={() => toggleVersions(material.id)}
+                      aria-expanded={openMaterialId === material.id}
+                    >
+                      {openMaterialId === material.id
+                        ? "Приховати версії"
+                        : "Історія версій"}
+                    </button>
+                  </div>
+
+                  {openMaterialId === material.id && (
+                    <div className="versions-panel">
+                      <h4>Версії документа</h4>
+
+                      {versionsLoading ? (
+                        <p role="status">Завантаження версій...</p>
+                      ) : versions.length === 0 && !versionError ? (
+                        <p>До цього матеріалу ще не прикріплено файлів.</p>
+                      ) : (
+                        <ul className="version-list">
+                          {versions.map((version) => (
+                            <li key={version.id}>
+                              <div>
+                                <strong>Версія №{version.versionNumber}</strong>
+                                <span>{version.fileName}</span>
+                                <small>
+                                  {new Date(version.uploadedAt)
+                                    .toLocaleDateString("uk-UA")}
+                                </small>
+                              </div>
+
+                              <a
+                                href={`${API}/api/materials/${material.id}/versions/${version.id}/download`}
+                                className="download-link"
+                              >
+                                Завантажити
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {(user.roles.includes("ADMIN") ||
+                        (user.roles.includes("TEACHER") &&
+                        user.id === material.authorId)) && (
+                        <form
+                          className="upload-form"
+                          onSubmit={(event) =>
+                            handleUploadVersion(event, material.id)
+                          }
+                        >
+                          <label htmlFor={`file-${material.id}`}>
+                            Додати нову версію (PDF, DOCX, TXT)
+                          </label>
+
+                          <input
+                            key={fileInputKey}
+                            id={`file-${material.id}`}
+                            type="file"
+                            accept=".pdf,.docx,.txt"
+                            onChange={(event) =>
+                              setSelectedFile(event.target.files?.[0] || null)
+                            }
+                          />
+
+                          <button
+                            type="submit"
+                            disabled={uploading || !selectedFile}
+                          >
+                            {uploading ? "Завантаження..." : "Додати версію"}
+                          </button>
+                        </form>
+                      )}
+
+                      {versionError && (
+                        <p className="error" role="alert">{versionError}</p>
+                      )}
+
+                      {versionMessage && (
+                        <p className="success" role="status">
+                          {versionMessage}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                </article>
+              ))}
+            </div>
+          )}
+
+          {totalPages > 1 && !loading && !catalogError && (
+            <nav className="pagination" aria-label="Сторінки каталогу">
+              <button
+                disabled={page === 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                Назад
+              </button>
+
+              <span>Сторінка {page} із {totalPages}</span>
+
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Далі
+              </button>
+            </nav>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

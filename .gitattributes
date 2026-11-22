@@ -1,0 +1,5 @@
+*.cs text eol=lf
+*.jsx text eol=lf
+*.json text eol=lf
+*.http text eol=lf
+*.csv text eol=lf

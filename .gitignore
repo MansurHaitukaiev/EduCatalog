@@ -1,0 +1,31 @@
+# Локальна база даних
+/server/EduCatalog.Api/educatalog.db
+/server/EduCatalog.Api/educatalog.db-shm
+/server/EduCatalog.Api/educatalog.db-wal
+
+# Завантажені документи
+/server/EduCatalog.Api/PrivateFiles/
+
+# Секрети
+**/appsettings.Development.local.json
+
+# .NET
+**/bin/
+**/obj/
+
+# React
+**/node_modules/
+**/dist/
+
+# SQLite
+server/EduCatalog.Api/educatalog.db*
+
+# Завантажені файли
+server/EduCatalog.Api/PrivateFiles/
+
+# Локальні секрети
+**/.env
+**/.env.*
+
+# macOS
+.DS_Store

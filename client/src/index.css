@@ -1,0 +1,894 @@
+
+:root {
+  font-family: Arial, sans-serif;
+  color: #1e293b;
+  background: #f4f7fc;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #90b7ff;
+  outline-offset: 2px;
+}
+
+.brand {
+  font-size: 27px;
+  font-weight: 800;
+  color: #2456a6;
+}
+
+.muted {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.error {
+  color: #b42318;
+  font-weight: 600;
+}
+
+/* Сторінка входу */
+
+.auth-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 36px;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 12px 40px #1e293b12;
+}
+
+.login-card h1 {
+  margin-top: 30px;
+  font-size: 26px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+}
+
+label {
+  display: block;
+  margin-bottom: 9px;
+  font-weight: 600;
+}
+
+.login-form label {
+  margin-top: 19px;
+}
+
+input, select {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: white;
+  color: #1e293b;
+}
+
+.login-form button,
+.search-form button {
+  min-height: 46px;
+  padding: 11px 22px;
+  background: #2456a6;
+  color: white;
+  border: 0;
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+.login-form button {
+  margin-top: 25px;
+}
+
+/* Верхня панель */
+
+.site-header {
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.header-inner {
+  max-width: 1120px;
+  min-height: 82px;
+  margin: auto;
+  padding: 15px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.account-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: right;
+}
+
+.account-info span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.logout-button {
+  padding: 10px 17px;
+  border: 1px solid #d7deeb;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #334155;
+}
+
+/* Каталог */
+
+.main-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 45px 24px 80px;
+}
+
+.intro {
+  margin-bottom: 32px;
+}
+
+.eyebrow {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: #2456a6;
+  font-weight: 700;
+}
+
+.intro h1 {
+  font-size: clamp(28px, 4vw, 39px);
+  margin: 10px 0;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 22px;
+  align-items: end;
+  padding: 24px;
+  margin-bottom: 35px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+}
+
+.search-row {
+  display: flex;
+  gap: 10px;
+}
+
+.search-row input {
+  min-width: 0;
+  flex: 1;
+}
+
+.results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.results-heading h2 {
+  margin: 0;
+  font-size: 23px;
+}
+
+.result-count {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.material-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.material-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 250px;
+  padding: 25px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: white;
+}
+
+.card-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.discipline-badge,
+.staff-badge {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.discipline-badge {
+  background: #eaf1ff;
+  color: #2456a6;
+}
+
+.staff-badge {
+  background: #fff3df;
+  color: #8a5100;
+}
+
+.material-card h3 {
+  font-size: 20px;
+  margin: 18px 0 10px;
+}
+
+.description {
+  color: #475569;
+  line-height: 1.6;
+}
+
+.keywords {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.empty-state,
+.status-message {
+  padding: 45px 24px;
+  text-align: center;
+  background: white;
+  border-radius: 15px;
+  color: #64748b;
+}
+
+.empty-state h3 {
+  color: #1e293b;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.pagination button {
+  padding: 10px 17px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+}
+
+@media (max-width: 700px) {
+  .header-inner {
+    align-items: flex-start;
+  }
+
+  .account {
+    gap: 10px;
+  }
+
+  .account-info {
+    display: none;
+  }
+
+  .main-content {
+    padding-top: 28px;
+  }
+
+  .filters,
+  .material-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .search-row {
+    flex-direction: column;
+  }
+
+  .results-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+/* Керування версіями */
+
+.material-actions {
+  margin-top: 18px;
+}
+
+.material-actions button {
+  width: 100%;
+  padding: 11px;
+  background: #f0f5ff;
+  color: #2456a6;
+  border: 1px solid #c8dafa;
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+.versions-panel {
+  margin-top: 18px;
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.versions-panel h4 {
+  margin: 0 0 14px;
+}
+
+.version-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.version-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.version-list li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.version-list span,
+.version-list small {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.download-link {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #2456a6;
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.upload-form button {
+  padding: 11px;
+  border: none;
+  border-radius: 8px;
+  background: #2456a6;
+  color: white;
+}
+
+.success {
+  color: #16703d;
+  font-weight: 600;
+}
+
+
+/* Створення навчального матеріалу */
+
+.create-section {
+  margin-bottom: 28px;
+}
+
+.create-toggle {
+  padding: 13px 20px;
+  border: none;
+  border-radius: 10px;
+  background: #2456a6;
+  color: white;
+  font-weight: 600;
+}
+
+.create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 28px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+}
+
+.create-form h2 {
+  margin: 0 0 12px;
+}
+
+.create-form label {
+  margin-top: 10px;
+}
+
+.create-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  color: #1e293b;
+  background: white;
+  font: inherit;
+  resize: vertical;
+}
+
+.create-form textarea:focus-visible {
+  outline: 3px solid #90b7ff;
+  outline-offset: 2px;
+}
+
+.create-form button[type="submit"] {
+  align-self: flex-start;
+  margin-top: 15px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 9px;
+  background: #2456a6;
+  color: white;
+  font-weight: 600;
+}
+
+
+/* Режими перегляду */
+
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.mode-switch button {
+  padding: 11px 17px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: white;
+  color: #334155;
+  font-weight: 600;
+}
+
+.mode-switch button.active {
+  background: #2456a6;
+  border-color: #2456a6;
+  color: white;
+}
+
+/* Публікація та архівування */
+
+.management-panel {
+  margin-top: 18px;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+.management-panel p {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.status-actions button {
+  padding: 10px 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #2456a6;
+  font-weight: 600;
+}
+
+
+/* Редагування матеріалів */
+
+.edit-material-section {
+  margin-top: 18px;
+}
+
+.edit-toggle {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: white;
+  color: #2456a6;
+  font-weight: 600;
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 18px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+.edit-form h4 {
+  margin: 0 0 8px;
+}
+
+.edit-form label {
+  margin-top: 8px;
+}
+
+.edit-form textarea {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  resize: vertical;
+}
+
+.edit-form textarea:focus-visible {
+  outline: 3px solid #90b7ff;
+  outline-offset: 2px;
+}
+
+.edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.edit-actions button {
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #2456a6;
+  color: white;
+  font-weight: 600;
+}
+
+.edit-actions .cancel-button {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+
+
+/* Адміністративне керування дисциплінами */
+
+.admin-section {
+  margin-bottom: 28px;
+}
+
+.admin-toggle {
+  padding: 12px 19px;
+  border: none;
+  border-radius: 9px;
+  background: #334155;
+  color: white;
+  font-weight: 600;
+}
+
+.admin-disciplines {
+  margin-top: 18px;
+  padding: 26px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+}
+
+.admin-disciplines h2 {
+  margin-top: 0;
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  margin-bottom: 28px;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+
+.admin-form h3 {
+  margin: 0 0 8px;
+}
+
+.admin-form label {
+  margin-top: 8px;
+}
+
+.admin-form button {
+  align-self: flex-start;
+  margin-top: 12px;
+  padding: 11px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #2456a6;
+  color: white;
+  font-weight: 600;
+}
+
+.admin-discipline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-discipline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.admin-discipline p {
+  margin: 7px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.admin-discipline button {
+  padding: 10px 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #2456a6;
+  font-weight: 600;
+}
+
+
+
+/* Адміністративне керування користувачами */
+
+.admin-users {
+  margin-top: 18px;
+  padding: 26px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+}
+
+.admin-users h2 {
+  margin-top: 0;
+}
+
+.admin-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.admin-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+}
+
+.admin-user-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admin-user-info span,
+.admin-user-info small {
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.admin-user-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-user-actions select {
+  min-width: 145px;
+}
+
+.admin-user-actions button {
+  padding: 12px 15px;
+  border: none;
+  border-radius: 8px;
+  background: #2456a6;
+  color: white;
+  font-weight: 600;
+}
+
+.admin-user-actions button:disabled {
+  opacity: 0.55;
+}
+
+@media (max-width: 600px) {
+  .admin-users {
+    padding: 18px;
+  }
+
+  .admin-user-actions {
+    width: 100%;
+  }
+
+  .admin-user-actions select,
+  .admin-user-actions button {
+    flex: 1;
+  }
+}
+
+
+
+/* Додаткові правила адаптивності */
+
+.material-card,
+.filters,
+.create-form,
+.edit-form,
+.admin-disciplines,
+.admin-users {
+  min-width: 0;
+}
+
+.material-card h3,
+.description,
+.keywords,
+.admin-user-info {
+  overflow-wrap: anywhere;
+}
+
+.logout-button,
+.mode-switch button,
+.material-actions button,
+.download-link,
+.status-actions button,
+.admin-toggle {
+  min-height: 44px;
+}
+
+.download-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .header-inner {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .brand {
+    font-size: 23px;
+  }
+
+  .main-content {
+    padding: 28px 14px 60px;
+  }
+
+  .login-card {
+    padding: 24px;
+  }
+
+  .filters {
+    padding: 16px;
+    gap: 18px;
+  }
+
+  .material-card {
+    padding: 18px;
+  }
+
+  .create-form,
+  .admin-disciplines,
+  .admin-users {
+    padding: 16px;
+  }
+
+  .admin-user-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-user-actions select,
+  .admin-user-actions button {
+    width: 100%;
+  }
+
+  .pagination {
+    flex-wrap: wrap;
+  }
+}
