@@ -974,16 +974,24 @@ async function handleUpdateMaterial(materialId, payload) {
                             : "Редагувати матеріал"}
                         </button>
 
-                        {editingMaterialId === material.id && (
-                          <EditMaterialForm
-                            material={material}
-                            disciplines={disciplines}
-                            onSave={(payload) =>
-                              handleUpdateMaterial(material.id, payload)
-                            }
-                            onCancel={() => setEditingMaterialId(null)}
-                          />
-                        )}
+                        <div
+                          className={`edit-collapse ${
+                            editingMaterialId === material.id ? "is-open" : ""
+                          }`}
+                          aria-hidden={editingMaterialId !== material.id}
+                          inert={editingMaterialId !== material.id}
+                        >
+                          <div className="edit-collapse-inner">
+                            <EditMaterialForm
+                              material={material}
+                              disciplines={disciplines}
+                              onSave={(payload) =>
+                                handleUpdateMaterial(material.id, payload)
+                              }
+                              onCancel={() => setEditingMaterialId(null)}
+                            />
+                          </div>
+                        </div>
                       </div>
                     )}
 
@@ -1008,81 +1016,89 @@ async function handleUpdateMaterial(materialId, payload) {
                     </button>
                   </div>
 
-                  {openMaterialId === material.id && (
-                    <div className="versions-panel">
-                      <h4>Версії документа</h4>
+                  <div
+                    className={`versions-collapse ${
+                      openMaterialId === material.id ? "is-open" : ""
+                    }`}
+                    aria-hidden={openMaterialId !== material.id}
+                    inert={openMaterialId !== material.id}
+                  >
+                    <div className="versions-collapse-inner">
+                      <div className="versions-panel">
+                          <h4>Версії документа</h4>
 
-                      {versionsLoading ? (
-                        <p role="status">Завантаження версій...</p>
-                      ) : versions.length === 0 && !versionError ? (
-                        <p>До цього матеріалу ще не прикріплено файлів.</p>
-                      ) : (
-                        <ul className="version-list">
-                          {versions.map((version) => (
-                            <li key={version.id}>
-                              <div>
-                                <strong>Версія №{version.versionNumber}</strong>
-                                <span>{version.fileName}</span>
-                                <small>
-                                  {new Date(version.uploadedAt)
-                                    .toLocaleDateString("uk-UA")}
-                                </small>
-                              </div>
+                          {versionsLoading ? (
+                            <p role="status">Завантаження версій...</p>
+                          ) : versions.length === 0 && !versionError ? (
+                            <p>До цього матеріалу ще не прикріплено файлів.</p>
+                          ) : (
+                            <ul className="version-list">
+                              {versions.map((version) => (
+                                <li key={version.id}>
+                                  <div>
+                                    <strong>Версія №{version.versionNumber}</strong>
+                                    <span>{version.fileName}</span>
+                                    <small>
+                                      {new Date(version.uploadedAt)
+                                        .toLocaleDateString("uk-UA")}
+                                    </small>
+                                  </div>
 
-                              <a
-                                href={`${API}/api/materials/${material.id}/versions/${version.id}/download`}
-                                className="download-link"
+                                  <a
+                                    href={`${API}/api/materials/${material.id}/versions/${version.id}/download`}
+                                    className="download-link"
+                                  >
+                                    Завантажити
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+
+                          {(user.roles.includes("ADMIN") ||
+                            (user.roles.includes("TEACHER") &&
+                            user.id === material.authorId)) && (
+                            <form
+                              className="upload-form"
+                              onSubmit={(event) =>
+                                handleUploadVersion(event, material.id)
+                              }
+                            >
+                              <label htmlFor={`file-${material.id}`}>
+                                Додати нову версію (PDF, DOCX, TXT)
+                              </label>
+
+                              <input
+                                key={fileInputKey}
+                                id={`file-${material.id}`}
+                                type="file"
+                                accept=".pdf,.docx,.txt"
+                                onChange={(event) =>
+                                  setSelectedFile(event.target.files?.[0] || null)
+                                }
+                              />
+
+                              <button
+                                type="submit"
+                                disabled={uploading || !selectedFile}
                               >
-                                Завантажити
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                                {uploading ? "Завантаження..." : "Додати версію"}
+                              </button>
+                            </form>
+                          )}
 
-                      {(user.roles.includes("ADMIN") ||
-                        (user.roles.includes("TEACHER") &&
-                        user.id === material.authorId)) && (
-                        <form
-                          className="upload-form"
-                          onSubmit={(event) =>
-                            handleUploadVersion(event, material.id)
-                          }
-                        >
-                          <label htmlFor={`file-${material.id}`}>
-                            Додати нову версію (PDF, DOCX, TXT)
-                          </label>
+                          {versionError && (
+                            <p className="error" role="alert">{versionError}</p>
+                          )}
 
-                          <input
-                            key={fileInputKey}
-                            id={`file-${material.id}`}
-                            type="file"
-                            accept=".pdf,.docx,.txt"
-                            onChange={(event) =>
-                              setSelectedFile(event.target.files?.[0] || null)
-                            }
-                          />
-
-                          <button
-                            type="submit"
-                            disabled={uploading || !selectedFile}
-                          >
-                            {uploading ? "Завантаження..." : "Додати версію"}
-                          </button>
-                        </form>
-                      )}
-
-                      {versionError && (
-                        <p className="error" role="alert">{versionError}</p>
-                      )}
-
-                      {versionMessage && (
-                        <p className="success" role="status">
-                          {versionMessage}
-                        </p>
-                      )}
+                          {versionMessage && (
+                            <p className="success" role="status">
+                              {versionMessage}
+                            </p>
+                          )}
+                      </div>
                     </div>
-                  )}
+                  </div>
 
                 </article>
               ))}
