@@ -892,3 +892,10 @@ textarea:focus-visible {
     flex-wrap: wrap;
   }
 }
+
+/* Картки матеріалів мають незалежну висоту */
+
+.material-card {
+  align-self: start;
+  height: auto;
+}
