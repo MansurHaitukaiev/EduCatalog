@@ -1,6 +1,7 @@
 import EditMaterialForm from "./EditMaterialForm";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./index.css";
+import "./version-preview.css";
 import AdminDisciplines from "./AdminDisciplines";
 import AdminUsers from "./AdminUsers";
 
@@ -41,6 +42,8 @@ export default function App() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [disciplineId, setDisciplineId] = useState("");
+  const [fileType, setFileType] = useState("");
+  const [accessCategory, setAccessCategory] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -66,6 +69,14 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [versionRevision, setVersionRevision] = useState(0);
   const [fileInputKey, setFileInputKey] = useState(0);
+
+  // Локальний попередній перегляд тільки дозволених PDF.
+  const [previewVersion, setPreviewVersion] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const previewAbortRef = useRef(null);
+  const previewUrlRef = useRef(null);
   const [showManage, setShowManage] = useState(false);
   const [statusBusyId, setStatusBusyId] = useState(null);
   const [showAdminUsers, setShowAdminUsers] = useState(false);
@@ -74,6 +85,14 @@ export default function App() {
   useState(false);
   const [disciplinesRevision, setDisciplinesRevision] =
   useState(0);
+  // Очищення тимчасового PDF і скасування запиту при виході з компонента.
+  useEffect(() => () => {
+    previewAbortRef.current?.abort();
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+  }, []);
+
   // Перевірка збереженого сеансу.
   useEffect(() => {
     let active = true;
@@ -183,6 +202,8 @@ export default function App() {
 
     if (search) params.set("q", search);
     if (disciplineId) params.set("disciplineId", disciplineId);
+    if (fileType) params.set("type", fileType);
+    if (accessCategory) params.set("accessCategory", accessCategory);
     params.set("page", String(page));
 
     setLoading(true);
@@ -215,7 +236,7 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [user, search, disciplineId, page, catalogRevision, showManage]);
+  }, [user, search, disciplineId, fileType, accessCategory, page, catalogRevision, showManage]);
 
   async function handleLogin(event) {
     event.preventDefault();
@@ -267,6 +288,8 @@ export default function App() {
         throw new Error("Не вдалося завершити сеанс.");
       }
 
+      closePreview();
+      setOpenMaterialId(null);
       setUser(null);
       setMaterials([]);
       setDisciplines([]);
@@ -275,6 +298,8 @@ export default function App() {
       setSearch("");
       setSearchInput("");
       setDisciplineId("");
+      setFileType("");
+      setAccessCategory("");
       setPage(1);
       setTotal(0);
     } catch (error) {
@@ -285,7 +310,85 @@ export default function App() {
   }
 
 
+  function closePreview() {
+    previewAbortRef.current?.abort();
+    previewAbortRef.current = null;
+
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+
+    setPreviewUrl(null);
+    setPreviewVersion(null);
+    setPreviewLoading(false);
+    setPreviewError("");
+  }
+
+  async function handlePreviewPdf(materialId, version) {
+    // Повторне натискання приховує вже відкритий документ.
+    if (previewVersion?.id === version.id) {
+      closePreview();
+      return;
+    }
+
+    closePreview();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+    setPreviewVersion({
+      id: version.id,
+      materialId,
+      number: version.versionNumber,
+      fileName: version.fileName,
+    });
+    setPreviewLoading(true);
+
+    try {
+      // Використовуємо чинний захищений маршрут завантаження.
+      // Авторизація виконується сервером, не в React.
+      const response = await fetch(
+        `${API}/api/materials/${materialId}/versions/${version.id}/download`,
+        { credentials: "include", signal: controller.signal }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          response.status === 401 || response.status === 403 || response.status === 404
+            ? "Немає доступу до PDF або файл не знайдено."
+            : "Не вдалося отримати PDF для перегляду."
+        );
+      }
+
+      const fileBlob = await response.blob();
+      if (fileBlob.size === 0) {
+        throw new Error("Отримано порожній файл PDF.");
+      }
+
+      // Blob URL дає змогу показати PDF, навіть якщо сервер пропонує завантаження.
+      const objectUrl = URL.createObjectURL(
+        new Blob([fileBlob], { type: "application/pdf" })
+      );
+      if (controller.signal.aborted) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+
+      previewUrlRef.current = objectUrl;
+      setPreviewUrl(objectUrl);
+    } catch (error) {
+      if (error.name !== "AbortError" && !controller.signal.aborted) {
+        setPreviewError(error.message);
+      }
+    } finally {
+      if (previewAbortRef.current === controller) {
+        previewAbortRef.current = null;
+        setPreviewLoading(false);
+      }
+    }
+  }
+
   function toggleVersions(materialId) {
+    closePreview();
     setOpenMaterialId((current) =>
       current === materialId ? null : materialId
     );
@@ -426,6 +529,8 @@ export default function App() {
       setSearch("");
       setSearchInput("");
       setDisciplineId("");
+      setFileType("");
+      setAccessCategory("");
       setPage(1);
       setCatalogRevision((value) => value + 1);
     } catch (error) {
@@ -833,6 +938,42 @@ async function handleUpdateMaterial(materialId, payload) {
             </select>
           </div>
 
+          <div className="discipline-filter">
+            <label htmlFor="file-type">Тип документа</label>
+            <select
+              id="file-type"
+              value={fileType}
+              onChange={(event) => {
+                setFileType(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Усі формати</option>
+              <option value="pdf">PDF</option>
+              <option value="docx">DOCX</option>
+              <option value="txt">TXT</option>
+            </select>
+          </div>
+
+          <div className="discipline-filter">
+            <label htmlFor="access-category">Категорія доступу</label>
+            <select
+              id="access-category"
+              value={accessCategory}
+              onChange={(event) => {
+                setAccessCategory(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Усі доступні категорії</option>
+              <option value="AUTHENTICATED">Усі авторизовані</option>
+              {(user.roles.includes("ADMIN") ||
+                user.roles.includes("TEACHER")) && (
+                <option value="STAFF">Викладачі та адміністратори</option>
+              )}
+            </select>
+          </div>
+
           {disciplineError && (
             <p className="error" role="alert">
               {disciplineError}
@@ -992,6 +1133,7 @@ async function handleUpdateMaterial(materialId, payload) {
                             />
                           </div>
                         </div>
+
                       </div>
                     )}
 
@@ -1025,77 +1167,143 @@ async function handleUpdateMaterial(materialId, payload) {
                   >
                     <div className="versions-collapse-inner">
                       <div className="versions-panel">
-                          <h4>Версії документа</h4>
+                        <h4>Версії документа</h4>
 
-                          {versionsLoading ? (
-                            <p role="status">Завантаження версій...</p>
-                          ) : versions.length === 0 && !versionError ? (
-                            <p>До цього матеріалу ще не прикріплено файлів.</p>
-                          ) : (
-                            <ul className="version-list">
-                              {versions.map((version) => (
-                                <li key={version.id}>
-                                  <div>
-                                    <strong>Версія №{version.versionNumber}</strong>
-                                    <span>{version.fileName}</span>
-                                    <small>
-                                      {new Date(version.uploadedAt)
-                                        .toLocaleDateString("uk-UA")}
-                                    </small>
-                                  </div>
+                        {versionsLoading ? (
+                          <p role="status">Завантаження версій...</p>
+                        ) : versions.length === 0 && !versionError ? (
+                          <p>До цього матеріалу ще не прикріплено файлів.</p>
+                        ) : (
+                          <ul className="version-list">
+                            {versions.map((version) => (
+                              <li className="version-entry" key={version.id}>
+                                <div className="version-entry-info">
+                                  <strong>Версія №{version.versionNumber}</strong>
+                                  <span className="version-entry-name">
+                                    {version.fileName}
+                                  </span>
+                                  <small className="version-entry-meta">
+                                    Додано: {new Date(version.uploadedAt)
+                                      .toLocaleDateString("uk-UA")}
+                                    {" · Формат: "}
+                                    {version.fileName?.split(".").pop()?.toUpperCase() || "невідомий"}
+                                    {" · Розмір: "}
+                                    {typeof version.sizeBytes === "number"
+                                      ? version.sizeBytes < 1024
+                                        ? `${version.sizeBytes} Б`
+                                        : `${(version.sizeBytes / 1024).toFixed(1)} КіБ`
+                                      : "не вказано"}
+                                  </small>
+                                </div>
 
+                                <div className="version-entry-actions">
+                                  {/\.pdf$/i.test(version.fileName || "") && (
+                                    <button
+                                      type="button"
+                                      className="version-action version-action--preview"
+                                      aria-pressed={previewVersion?.id === version.id}
+                                      disabled={previewVersion?.id === version.id}
+                                      onClick={() =>
+                                        handlePreviewPdf(material.id, version)
+                                      }
+                                    >
+                                      {previewVersion?.id === version.id
+                                        ? "PDF відкрито"
+                                        : "Переглянути PDF"}
+                                    </button>
+                                  )}
                                   <a
                                     href={`${API}/api/materials/${material.id}/versions/${version.id}/download`}
-                                    className="download-link"
+                                    className="version-action version-action--download"
                                   >
                                     Завантажити
                                   </a>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
 
-                          {(user.roles.includes("ADMIN") ||
-                            (user.roles.includes("TEACHER") &&
-                            user.id === material.authorId)) && (
-                            <form
-                              className="upload-form"
-                              onSubmit={(event) =>
-                                handleUploadVersion(event, material.id)
-                              }
-                            >
-                              <label htmlFor={`file-${material.id}`}>
-                                Додати нову версію (PDF, DOCX, TXT)
-                              </label>
-
-                              <input
-                                key={fileInputKey}
-                                id={`file-${material.id}`}
-                                type="file"
-                                accept=".pdf,.docx,.txt"
-                                onChange={(event) =>
-                                  setSelectedFile(event.target.files?.[0] || null)
-                                }
-                              />
-
+                        {previewVersion?.materialId === material.id && (
+                          <section
+                            className="version-preview-panel"
+                            aria-label="Попередній перегляд PDF"
+                          >
+                            <div className="version-preview-header">
+                              <div className="version-preview-title">
+                                <span className="version-preview-eyebrow">
+                                  Попередній перегляд · Версія №{previewVersion.number}
+                                </span>
+                                <strong>{previewVersion.fileName}</strong>
+                              </div>
                               <button
-                                type="submit"
-                                disabled={uploading || !selectedFile}
+                                type="button"
+                                className="version-preview-close"
+                                onClick={closePreview}
                               >
-                                {uploading ? "Завантаження..." : "Додати версію"}
+                                Закрити
                               </button>
-                            </form>
-                          )}
+                            </div>
 
-                          {versionError && (
-                            <p className="error" role="alert">{versionError}</p>
-                          )}
+                            {previewLoading && (
+                              <p role="status" className="version-preview-status">
+                                Завантаження PDF для перегляду...
+                              </p>
+                            )}
+                            {previewError && (
+                              <p role="alert" className="error">{previewError}</p>
+                            )}
+                            {previewUrl && (
+                              <iframe
+                                className="version-preview-frame"
+                                title={`Перегляд PDF, версія №${previewVersion.number}`}
+                                src={previewUrl}
+                              />
+                            )}
+                          </section>
+                        )}
 
-                          {versionMessage && (
-                            <p className="success" role="status">
-                              {versionMessage}
-                            </p>
-                          )}
+                        {(user.roles.includes("ADMIN") ||
+                          (user.roles.includes("TEACHER") &&
+                          user.id === material.authorId)) && (
+                          <form
+                            className="upload-form"
+                            onSubmit={(event) =>
+                              handleUploadVersion(event, material.id)
+                            }
+                          >
+                            <label htmlFor={`file-${material.id}`}>
+                              Додати нову версію (PDF, DOCX, TXT)
+                            </label>
+
+                            <input
+                              key={fileInputKey}
+                              id={`file-${material.id}`}
+                              type="file"
+                              accept=".pdf,.docx,.txt"
+                              onChange={(event) =>
+                                setSelectedFile(event.target.files?.[0] || null)
+                              }
+                            />
+
+                            <button
+                              type="submit"
+                              disabled={uploading || !selectedFile}
+                            >
+                              {uploading ? "Завантаження..." : "Додати версію"}
+                            </button>
+                          </form>
+                        )}
+
+                        {versionError && (
+                          <p className="error" role="alert">{versionError}</p>
+                        )}
+
+                        {versionMessage && (
+                          <p className="success" role="status">
+                            {versionMessage}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

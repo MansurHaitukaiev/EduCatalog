@@ -26,7 +26,9 @@ public class MaterialsController : ControllerBase
         [FromQuery] string? q,
         [FromQuery] Guid? disciplineId,
         [FromQuery] int page = 1,
-        [FromQuery] bool manage = false)
+        [FromQuery] bool manage = false,
+        [FromQuery] string? type = null,
+        [FromQuery] string? accessCategory = null)
     {
         if (page < 1 || page > 10000)
             return BadRequest(new
@@ -40,6 +42,34 @@ public class MaterialsController : ControllerBase
                 message = "Пошуковий запит надто довгий."
             });
 
+
+        // Дозволяємо лише передбачені типи файлів і категорії доступу.
+        // Некоректний фільтр не повинен мовчки ігноруватися.
+        string? selectedType = string.IsNullOrWhiteSpace(type)
+            ? null
+            : type.Trim().ToLowerInvariant();
+
+        if (selectedType is not null &&
+            selectedType is not ("pdf" or "docx" or "txt"))
+        {
+            return BadRequest(new
+            {
+                message = "Некоректний тип документа. Дозволено PDF, DOCX або TXT."
+            });
+        }
+
+        string? selectedCategory = string.IsNullOrWhiteSpace(accessCategory)
+            ? null
+            : accessCategory.Trim().ToUpperInvariant();
+
+        if (selectedCategory is not null &&
+            selectedCategory is not ("AUTHENTICATED" or "STAFF"))
+        {
+            return BadRequest(new
+            {
+                message = "Некоректна категорія доступу."
+            });
+        }
 
         bool isAdmin = User.IsInRole("ADMIN");
         bool isTeacher = User.IsInRole("TEACHER");
@@ -95,6 +125,24 @@ public class MaterialsController : ControllerBase
         {
             query = query.Where(m =>
                 m.DisciplineId == disciplineId.Value);
+        }
+
+        // Фільтри застосовуємо до дозволеної вибірки до підрахунку
+        // загальної кількості й розбиття результатів на сторінки.
+        if (selectedCategory is not null)
+        {
+            query = query.Where(m =>
+                m.AccessCategory.Code == selectedCategory);
+        }
+
+        if (selectedType is not null)
+        {
+            // Формат визначає остання (за номером) версія файла.
+            // Матеріали без версій не відповідають жодному типу.
+            string suffixPattern = "%." + selectedType;
+            query = query.Where(m => m.Versions.Any(v =>
+                v.VersionNumber == m.Versions.Max(latest => latest.VersionNumber) &&
+                EF.Functions.Like(v.FileName, suffixPattern)));
         }
 
         int total = await query.CountAsync();

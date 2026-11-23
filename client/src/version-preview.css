@@ -1,0 +1,229 @@
+/* EduCatalog: компактне оформлення історії версій і перегляду PDF. */
+
+.versions-panel .version-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.versions-panel .version-list > .version-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.versions-panel .version-entry-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.versions-panel .version-entry-info strong {
+  color: #1e293b;
+  font-size: 0.98rem;
+}
+
+.versions-panel .version-entry-name {
+  color: #475569;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.versions-panel .version-entry-meta {
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+/* Сітка з двох компактних кнопок для PDF.
+   !important тут локально перекриває стилі загальних кнопок у index.css. */
+.versions-panel .version-entry .version-entry-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: auto !important;
+  gap: 8px !important;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+  height: auto !important;
+}
+
+/* Якщо доступна лише кнопка завантаження, вона займає увесь ряд. */
+.versions-panel .version-entry-actions > .version-action:only-child {
+  grid-column: 1 / -1;
+}
+
+.versions-panel .version-entry-actions > .version-action {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: none !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 42px !important;
+  max-height: 56px !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  padding: 9px 10px !important;
+  border: 1px solid #b9ccef;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.versions-panel .version-entry-actions .version-action--preview {
+  color: #fff;
+  background: #2457a7;
+  border-color: #2457a7;
+}
+
+.versions-panel .version-entry-actions .version-action--download {
+  color: #2457a7;
+  background: #f5f8ff;
+}
+
+@media (hover: hover) {
+  .versions-panel .version-entry-actions .version-action--preview:not(:disabled):hover {
+    background: #194581;
+    border-color: #194581;
+  }
+
+  .versions-panel .version-entry-actions .version-action--download:hover {
+    background: #e8f0ff;
+    border-color: #8facdf;
+  }
+}
+
+.versions-panel .version-entry-actions .version-action:focus-visible,
+.versions-panel .version-preview-close:focus-visible {
+  outline: 3px solid #377df4;
+  outline-offset: 3px;
+}
+
+.versions-panel .version-entry-actions .version-action--preview:disabled {
+  color: #1d4b8d;
+  background: #e9f1ff;
+  border-color: #c9daf9;
+  opacity: 1;
+  cursor: default;
+}
+
+.versions-panel .version-preview-panel {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #dbe5f2;
+  border-radius: 12px;
+  background: #fff;
+  min-width: 0;
+}
+
+.versions-panel .version-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.versions-panel .version-preview-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.versions-panel .version-preview-eyebrow {
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.versions-panel .version-preview-title strong {
+  color: #1e293b;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.versions-panel .version-preview-close {
+  flex: none;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid #cedbeb;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #334155;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .versions-panel .version-preview-close:hover {
+    background: #eef3f9;
+  }
+}
+
+.versions-panel .version-preview-status {
+  color: #475569;
+  font-size: 0.88rem;
+}
+
+.versions-panel .version-preview-frame {
+  display: block;
+  width: 100%;
+  height: min(68vh, 610px);
+  min-height: 320px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  background: #fff;
+}
+
+@media (max-width: 420px) {
+  .versions-panel .version-list > .version-entry {
+    padding: 11px;
+  }
+
+  .versions-panel .version-entry-actions {
+    gap: 7px;
+  }
+
+  .versions-panel .version-entry-actions > .version-action {
+    font-size: 0.78rem;
+    padding: 8px 5px !important;
+  }
+
+  .versions-panel .version-preview-panel {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .versions-panel .version-entry-actions .version-action {
+    transition: none;
+  }
+}
