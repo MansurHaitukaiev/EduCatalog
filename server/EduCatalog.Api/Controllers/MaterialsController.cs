@@ -108,17 +108,7 @@ public class MaterialsController : ControllerBase
         }
 
 
-        // Пошук за назвою, описом і ключовими словами.
-        if (!string.IsNullOrWhiteSpace(q))
-        {
-            string search = q.Trim();
 
-            query = query.Where(m =>
-                m.Title.Contains(search) ||
-                m.Description.Contains(search) ||
-                (m.Keywords != null &&
-                 m.Keywords.Contains(search)));
-        }
 
         // Фільтрація за дисципліною.
         if (disciplineId.HasValue)
@@ -144,6 +134,48 @@ public class MaterialsController : ControllerBase
                 v.VersionNumber == m.Versions.Max(latest => latest.VersionNumber) &&
                 EF.Functions.Like(v.FileName, suffixPattern)));
         }
+
+
+        // Пошук без урахування регістру українських
+        // та латинських літер.
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            string search = q.Trim();
+
+            // Спочатку отримуємо лише дозволені матеріали,
+            // до яких уже застосовано фільтри.
+            var searchRows = await query
+                .Select(m => new
+                {
+                    m.Id,
+                    m.Title,
+                    m.Description,
+                    m.Keywords
+                })
+                .ToListAsync();
+
+            // Порівнюємо рядки засобами .NET,
+            // щоб правильно обробляти кирилицю.
+            var matchingIds = searchRows
+                .Where(m =>
+                    m.Title.Contains(
+                        search,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    m.Description.Contains(
+                        search,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    (m.Keywords != null &&
+                     m.Keywords.Contains(
+                         search,
+                         StringComparison.OrdinalIgnoreCase)))
+                .Select(m => m.Id)
+                .ToList();
+
+            // Зберігаємо звичайну серверну пагінацію,
+            // сортування та підрахунок результатів.
+            query = query.Where(m => matchingIds.Contains(m.Id));
+        }
+
 
         int total = await query.CountAsync();
 
