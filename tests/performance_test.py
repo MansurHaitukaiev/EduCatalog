@@ -4,6 +4,7 @@ import getpass
 import math
 import statistics
 import time
+import os
 
 from http.cookiejar import CookieJar
 from urllib.request import (
@@ -52,6 +53,9 @@ def api_request(path, payload=None, token=None):
 
 
 def main():
+    expected_count = int(
+    os.getenv("EDUCATALOG_BENCH_COUNT", "500")
+    )
     password = getpass.getpass(
         "Пароль демонстраційних користувачів: "
     )
@@ -74,18 +78,18 @@ def main():
         f"/api/materials?q={MARKER}"
     )
 
-    if catalog["total"] != 500:
+    if catalog["total"] != expected_count:
         raise RuntimeError(
-            f"Очікувалося 500 тестових матеріалів, "
+            f"Очікувалося {expected_count} тестових матеріалів, "
             f"знайдено {catalog['total']}."
         )
 
-    print("Знайдено 500 тестових матеріалів.")
+    print(f"Знайдено {expected_count} тестових матеріалів.")
     print("Починаємо вимірювання...\n")
 
     paths = [
         f"/api/materials?q={MARKER}&page=1",
-        f"/api/materials?q={MARKER}&page=20",
+        f"/api/materials?q={MARKER}&page=2",
         f"/api/materials?q={MARKER}_00&page=1",
         "/api/materials?q=NEEXISTING_SEARCH_TERM_2026"
     ]
@@ -113,7 +117,7 @@ def main():
     percent = successful / len(times) * 100
 
     with open(
-        "tests/performance_results.csv",
+        f"tests/performance_results_{expected_count}.csv",
         "w",
         newline="",
         encoding="utf-8"
@@ -126,7 +130,7 @@ def main():
         )
 
     print("=== РЕЗУЛЬТАТИ ===")
-    print(f"Кількість матеріалів: 500")
+    print(f"Кількість матеріалів: {expected_count}")
     print(f"Кількість запитів: {len(times)}")
     print(f"Середній час: {average:.2f} мс")
     print(f"Медіана: {median:.2f} мс")

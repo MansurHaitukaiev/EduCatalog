@@ -11,8 +11,7 @@ public static class PerformanceSeeder
 
     public static async Task RunAsync(IServiceProvider services)
     {
-        string? mode = Environment.GetEnvironmentVariable(
-            "EDUCATALOG_BENCH");
+        string? mode = Environment.GetEnvironmentVariable("EDUCATALOG_BENCH");
 
         if (mode != "seed" && mode != "clean")
             return;
@@ -25,14 +24,24 @@ public static class PerformanceSeeder
                 .Where(m => m.Keywords == Marker)
                 .ExecuteDeleteAsync();
 
-            Console.WriteLine(
-                $"Видалено тестових матеріалів: {deleted}");
-
+            Console.WriteLine($"Видалено тестових матеріалів: {deleted}");
             return;
         }
 
-        var userManager = services
-            .GetRequiredService<UserManager<User>>();
+        string? countValue = Environment.GetEnvironmentVariable(
+            "EDUCATALOG_BENCH_COUNT");
+
+        int count = 500;
+
+        if (!string.IsNullOrWhiteSpace(countValue) &&
+            (!int.TryParse(countValue, out count) ||
+             count < 1 || count > 10000))
+        {
+            throw new InvalidOperationException(
+                "EDUCATALOG_BENCH_COUNT має бути числом від 1 до 10000.");
+        }
+
+        var userManager = services.GetRequiredService<UserManager<User>>();
 
         var teacher = await userManager.FindByEmailAsync(
             "teacher@educatalog.test");
@@ -41,7 +50,7 @@ public static class PerformanceSeeder
             .FirstOrDefaultAsync(d => d.Code == "WEB");
 
         if (teacher == null || discipline == null)
-            throw new Exception(
+            throw new InvalidOperationException(
                 "Не знайдено демонстраційного викладача або дисципліну WEB.");
 
         var existing = (await db.Materials
@@ -49,7 +58,12 @@ public static class PerformanceSeeder
             .Select(m => m.Title)
             .ToListAsync()).ToHashSet();
 
-        for (int i = 1; i <= 500; i++)
+        if (existing.Count > count)
+            throw new InvalidOperationException(
+                $"У базі вже {existing.Count} тестових матеріалів. " +
+                "Перед створенням меншого набору виконайте очищення.");
+
+        for (int i = 1; i <= count; i++)
         {
             string title = $"{Marker}_{i:D4} — Тестовий матеріал";
 
@@ -71,7 +85,14 @@ public static class PerformanceSeeder
 
         await db.SaveChangesAsync();
 
+        int actualCount = await db.Materials
+            .CountAsync(m => m.Keywords == Marker);
+
+        if (actualCount != count)
+            throw new InvalidOperationException(
+                $"Очікувалося {count} матеріалів, фактично {actualCount}.");
+
         Console.WriteLine(
-            "Підготовлено 500 матеріалів для тестування продуктивності.");
+            $"Підготовлено {actualCount} матеріалів для тестування продуктивності.");
     }
 }

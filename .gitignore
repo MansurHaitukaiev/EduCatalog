@@ -29,3 +29,5 @@ server/EduCatalog.Api/PrivateFiles/
 
 # macOS
 .DS_Store
+tests/extended_benchmark_results/
+tests/performance_results_*.csv
