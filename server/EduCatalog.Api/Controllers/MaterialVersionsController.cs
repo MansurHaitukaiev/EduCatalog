@@ -154,13 +154,16 @@ public class MaterialVersionsController : ControllerBase
                     version.UploadedAt
                 });
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (
+            ex.InnerException is Microsoft.Data.Sqlite.SqliteException sqlite &&
+            sqlite.SqliteErrorCode == 19 &&
+            sqlite.SqliteExtendedErrorCode == 2067)
         {
+            // UNIQUE-constraint conflict during a concurrent version upload.
             System.IO.File.Delete(fullPath);
-
             return Conflict(new
             {
-                message = "Не вдалося зберегти версію. Повторіть спробу."
+                message = "Конфлікт номера версії. Повторіть завантаження."
             });
         }
         catch
