@@ -31,3 +31,7 @@ server/EduCatalog.Api/PrivateFiles/
 .DS_Store
 tests/extended_benchmark_results/
 tests/performance_results_*.csv
+
+# Python cache
+__pycache__/
+*.py[cod]
