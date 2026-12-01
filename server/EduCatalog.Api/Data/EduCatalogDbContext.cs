@@ -20,6 +20,11 @@ public class EduCatalogDbContext
     public DbSet<AccessCategory> AccessCategories
         => Set<AccessCategory>();
 
+    // Translated by EF Core into a SQLite scalar function; not run in LINQ on the client.
+    [DbFunction("unicode_contains", IsBuiltIn = true)]
+    public static bool UnicodeContains(string? source, string search)
+        => throw new NotSupportedException("Only valid inside an EF Core query.");
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

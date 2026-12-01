@@ -136,46 +136,16 @@ public class MaterialsController : ControllerBase
         }
 
 
-        // Пошук без урахування регістру українських
-        // та латинських літер.
+        // Search runs within SQLite, with .NET ordinal Unicode case-insensitive comparison.
         if (!string.IsNullOrWhiteSpace(q))
         {
             string search = q.Trim();
-
-            // Спочатку отримуємо лише дозволені матеріали,
-            // до яких уже застосовано фільтри.
-            var searchRows = await query
-                .Select(m => new
-                {
-                    m.Id,
-                    m.Title,
-                    m.Description,
-                    m.Keywords
-                })
-                .ToListAsync();
-
-            // Порівнюємо рядки засобами .NET,
-            // щоб правильно обробляти кирилицю.
-            var matchingIds = searchRows
-                .Where(m =>
-                    m.Title.Contains(
-                        search,
-                        StringComparison.OrdinalIgnoreCase) ||
-                    m.Description.Contains(
-                        search,
-                        StringComparison.OrdinalIgnoreCase) ||
-                    (m.Keywords != null &&
-                     m.Keywords.Contains(
-                         search,
-                         StringComparison.OrdinalIgnoreCase)))
-                .Select(m => m.Id)
-                .ToList();
-
-            // Зберігаємо звичайну серверну пагінацію,
-            // сортування та підрахунок результатів.
-            query = query.Where(m => matchingIds.Contains(m.Id));
+            query = query.Where(m =>
+                EduCatalogDbContext.UnicodeContains(m.Title, search) ||
+                EduCatalogDbContext.UnicodeContains(m.Description, search) ||
+                (m.Keywords != null &&
+                 EduCatalogDbContext.UnicodeContains(m.Keywords, search)));
         }
-
 
         int total = await query.CountAsync();
 
@@ -184,6 +154,7 @@ public class MaterialsController : ControllerBase
         var materials = await query
             .OrderByDescending(m => m.CreatedAt)
             .ThenBy(m => m.Title)
+            .ThenBy(m => m.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(m => new

@@ -3,6 +3,7 @@ using EduCatalog.Api.Data;
 using EduCatalog.Api.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,7 +16,18 @@ var dbPath = Path.Combine(
     "educatalog.db");
 
 builder.Services.AddDbContext<EduCatalogDbContext>(options =>
-    options.UseSqlite($"Data Source={dbPath}"));
+{
+    // Each DbContext gets its own SQLite connection with Unicode-aware search.
+    var connection = new SqliteConnection($"Data Source={dbPath}");
+    connection.CreateFunction<string?, string?, bool>(
+        "unicode_contains",
+        (text, term) =>
+            text != null && term != null &&
+            text.Contains(term, StringComparison.OrdinalIgnoreCase),
+        isDeterministic: true);
+
+    options.UseSqlite(connection, contextOwnsConnection: true);
+});
 
 // Автентифікація та ролі
 builder.Services
