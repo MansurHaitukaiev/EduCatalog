@@ -11,7 +11,7 @@ from urllib.request import (
     build_opener, HTTPCookieProcessor, Request
 )
 
-API = "http://localhost:5013"
+API = os.getenv("EDUCATALOG_BENCH_API", "http://localhost:5013")
 MARKER = "EDUCATALOG_BENCH_2026"
 
 opener = build_opener(
