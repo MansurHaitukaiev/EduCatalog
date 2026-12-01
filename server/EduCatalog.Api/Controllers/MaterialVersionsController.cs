@@ -1,4 +1,5 @@
 
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text;
 using EduCatalog.Api.Data;
@@ -16,6 +17,9 @@ namespace EduCatalog.Api.Controllers;
 public class MaterialVersionsController : ControllerBase
 {
     private const long MaxFileSize = 10 * 1024 * 1024;
+    // Serializes version numbering per material within this server process.
+    // Cross-process UNIQUE collisions are still handled as HTTP 409 below.
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> VersionUploadLocks = new();
 
     private readonly EduCatalogDbContext _db;
     private readonly UserManager<User> _users;
@@ -126,33 +130,43 @@ public class MaterialVersionsController : ControllerBase
                 });
             }
 
-            int lastNumber = await _db.MaterialVersions
-                .Where(v => v.MaterialId == materialId)
-                .MaxAsync(v => (int?)v.VersionNumber) ?? 0;
-
-            var version = new MaterialVersion
+            var uploadLock = VersionUploadLocks.GetOrAdd(
+                materialId, static _ => new SemaphoreSlim(1, 1));
+            await uploadLock.WaitAsync(HttpContext.RequestAborted);
+            try
             {
-                MaterialId = materialId,
-                VersionNumber = lastNumber + 1,
-                FileName = originalName,
-                MimeType = mimeType,
-                SizeBytes = file.Length,
-                StorageKey = storageKey
-            };
+                int lastNumber = await _db.MaterialVersions
+                    .Where(v => v.MaterialId == materialId)
+                    .MaxAsync(v => (int?)v.VersionNumber) ?? 0;
 
-            _db.MaterialVersions.Add(version);
-            await _db.SaveChangesAsync();
-
-            return Created(
-                $"/api/materials/{materialId}/versions/{version.Id}/download",
-                new
+                var version = new MaterialVersion
                 {
-                    version.Id,
-                    version.VersionNumber,
-                    version.FileName,
-                    version.SizeBytes,
-                    version.UploadedAt
-                });
+                    MaterialId = materialId,
+                    VersionNumber = lastNumber + 1,
+                    FileName = originalName,
+                    MimeType = mimeType,
+                    SizeBytes = file.Length,
+                    StorageKey = storageKey
+                };
+
+                _db.MaterialVersions.Add(version);
+                await _db.SaveChangesAsync();
+
+                return Created(
+                    $"/api/materials/{materialId}/versions/{version.Id}/download",
+                    new
+                    {
+                        version.Id,
+                        version.VersionNumber,
+                        version.FileName,
+                        version.SizeBytes,
+                        version.UploadedAt
+                    });
+            }
+            finally
+            {
+                uploadLock.Release();
+            }
         }
         catch (DbUpdateException ex) when (
             ex.InnerException is Microsoft.Data.Sqlite.SqliteException sqlite &&

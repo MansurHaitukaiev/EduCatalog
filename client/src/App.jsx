@@ -5,7 +5,7 @@ import "./version-preview.css";
 import AdminDisciplines from "./AdminDisciplines";
 import AdminUsers from "./AdminUsers";
 
-const API = "http://localhost:5013";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5013";
 
 const roleNames = {
   STUDENT: "Студент",
@@ -65,7 +65,7 @@ export default function App() {
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [versionError, setVersionError] = useState("");
   const [versionMessage, setVersionMessage] = useState("");
-  const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedFiles, setSelectedFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [versionRevision, setVersionRevision] = useState(0);
   const [fileInputKey, setFileInputKey] = useState(0);
@@ -393,23 +393,29 @@ export default function App() {
       current === materialId ? null : materialId
     );
 
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setVersionError("");
     setVersionMessage("");
   }
 
   async function handleUploadVersion(event, materialId) {
     event.preventDefault();
+    if (uploading) return;
 
-    if (!selectedFile) {
-      setVersionError("Спочатку оберіть файл.");
+    if (selectedFiles.length < 1 || selectedFiles.length > 2) {
+      setVersionError("Оберіть один або два файли для завантаження.");
       return;
     }
 
-    if (selectedFile.size === 0 ||
-        selectedFile.size > 10 * 1024 * 1024) {
+    const invalid = selectedFiles.find(
+      (file) =>
+        file.size === 0 ||
+        file.size > 10 * 1024 * 1024 ||
+        !/\.(pdf|docx|txt)$/i.test(file.name)
+    );
+    if (invalid) {
       setVersionError(
-        "Файл має бути непорожнім і не більшим за 10 МіБ."
+        `Файл «${invalid.name}» має бути PDF, DOCX або TXT розміром до 10 МіБ і не порожнім.`
       );
       return;
     }
@@ -417,60 +423,69 @@ export default function App() {
     setUploading(true);
     setVersionError("");
     setVersionMessage("");
+    const files = [...selectedFiles];
 
     try {
       const token = await getCsrfToken();
+      const url = `${API}/api/materials/${materialId}/versions`;
 
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-
-      const response = await fetch(
-        `${API}/api/materials/${materialId}/versions`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "X-CSRF-TOKEN": token,
-          },
-          body: formData,
-        }
+      // Обидва HTTP-запити стартують одночасно. Кожний файл — окрема версія.
+      // Promise.allSettled дозволяє повідомити і про частковий успіх.
+      const results = await Promise.allSettled(
+        files.map(async (file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          const response = await fetch(url, {
+            method: "POST",
+            credentials: "include",
+            headers: { "X-CSRF-TOKEN": token },
+            body: formData,
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              `${file.name}: ${data.message || `HTTP ${response.status}`}`
+            );
+          }
+          return { name: file.name, number: data.versionNumber };
+        })
       );
 
-      const data = await response.json().catch(() => ({}));
+      const succeeded = results
+        .filter((result) => result.status === "fulfilled")
+        .map((result) => result.value);
+      const failed = results
+        .filter((result) => result.status === "rejected")
+        .map((result) => result.reason?.message || "Невідома помилка");
 
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Не вдалося завантажити файл."
+      if (succeeded.length) {
+        const numbers = succeeded
+          .map(({ number }) => `№${number}`)
+          .join(", ");
+        setVersionMessage(
+          `Завантажено ${succeeded.length} із ${files.length} файлів. Нові версії: ${numbers}.`
+        );
+        setVersionRevision((value) => value + 1);
+        setMaterials((items) =>
+          items.map((item) =>
+            item.id === materialId
+              ? { ...item, versionCount: item.versionCount + succeeded.length }
+              : item
+          )
         );
       }
+      if (failed.length) {
+        setVersionError(`Не завантажено: ${failed.join("; ")}`);
+      }
 
-      setVersionMessage(
-        `Файл успішно додано як версію №${data.versionNumber}.`
-      );
-
-      setSelectedFile(null);
+      setSelectedFiles([]);
       setFileInputKey((value) => value + 1);
-      setVersionRevision((value) => value + 1);
-
-      // Оновлюємо кількість версій на картці.
-      setMaterials((items) =>
-        items.map((item) =>
-          item.id === materialId
-            ? {
-                ...item,
-                versionCount: item.versionCount + 1,
-              }
-            : item
-        )
-      );
     } catch (error) {
-      setVersionError(error.message);
+      setVersionError(error.message || "Не вдалося завантажити файли.");
     } finally {
       setUploading(false);
     }
   }
-
-
 
   async function handleCreateMaterial(event) {
     event.preventDefault();
@@ -1273,24 +1288,37 @@ async function handleUpdateMaterial(materialId, payload) {
                             }
                           >
                             <label htmlFor={`file-${material.id}`}>
-                              Додати нову версію (PDF, DOCX, TXT)
+                              Додати одну або дві версії одночасно (PDF, DOCX, TXT)
                             </label>
 
                             <input
                               key={fileInputKey}
                               id={`file-${material.id}`}
                               type="file"
+                              multiple
                               accept=".pdf,.docx,.txt"
-                              onChange={(event) =>
-                                setSelectedFile(event.target.files?.[0] || null)
-                              }
+                              onChange={(event) => {
+                                const files = Array.from(event.target.files || []);
+                                if (files.length > 2) {
+                                  setSelectedFiles([]);
+                                  setVersionError("Можна обрати не більше двох файлів.");
+                                  setFileInputKey((value) => value + 1);
+                                } else {
+                                  setSelectedFiles(files);
+                                  setVersionError("");
+                                }
+                              }}
                             />
+
+                            {selectedFiles.length > 0 && (
+                              <small>Обрано файлів: {selectedFiles.length} із 2</small>
+                            )}
 
                             <button
                               type="submit"
-                              disabled={uploading || !selectedFile}
+                              disabled={uploading || selectedFiles.length === 0}
                             >
-                              {uploading ? "Завантаження..." : "Додати версію"}
+                              {uploading ? "Завантаження..." : "Завантажити версії"}
                             </button>
                           </form>
                         )}
